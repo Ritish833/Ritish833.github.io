@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural Networks Explained: From Biological Inspiration to Regularization</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Newsreader (Editorial Serif), Inter (Body), JetBrains Mono (Math/Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF9F6',
+            ink: '#1A1A2E',
+            slateInk: '#4A5568',
+            hairline: '#E2E8F0',
+            indigoViz: '#3B4CCA',
+            coralViz: '#E05A47',
+            tealViz: '#0D9488',
+            amberViz: '#D97706',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF9F6;
+      color: #1A1A2E;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Editorial typography & math helpers */
+    .math-inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9em;
+      background: #F1F5F9;
+      color: #1A1A2E;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.35rem;
+      border: 1px solid #E2E8F0;
+    }
+    .math-block {
+      font-family: 'JetBrains Mono', monospace;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-left: 3px solid #3B4CCA;
+      border-radius: 0.5rem;
+      padding: 0.85rem 1.1rem;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      color: #1A1A2E;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.2em;
+      font-size: 0.88em;
+      line-height: 1.15;
+    }
+    .frac > span:first-child {
+      border-bottom: 1px solid currentColor;
+      padding: 0 0.2em 0.1em;
+    }
+    .frac > span:last-child {
+      padding: 0.1em 0.2em 0;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #3B4CCA;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(26, 26, 46, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].coral-slider::-webkit-slider-thumb { background: #E05A47; }
+    input[type="range"].teal-slider::-webkit-slider-thumb { background: #0D9488; }
+    input[type="range"].amber-slider::-webkit-slider-thumb { background: #D97706; }
+
+    /* Interactive Card Elevation */
+    .viz-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 1rem;
+      box-shadow: 0 4px 20px rgba(26, 26, 46, 0.04);
+    }
+
+    /* Active nav link */
+    .nav-link.active {
+      color: #3B4CCA;
+      font-weight: 600;
+      border-left-color: #3B4CCA;
+      background: rgba(59, 76, 202, 0.06);
+    }
+    .mobile-nav-link.active {
+      background: #3B4CCA;
+      color: #FFFFFF;
+      border-color: #3B4CCA;
+    }
+
+    /* Subtle pulse for active network nodes */
+    @keyframes signalPulse {
+      0%, 100% { opacity: 0.85; }
+      50% { opacity: 1; }
+    }
+    .signal-active {
+      animation: signalPulse 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="selection:bg-indigoViz/15 selection:text-indigoViz">
+
+  <!-- Top Reading Progress Bar -->
+  <div class="fixed top-0 left-0 right-0 h-1 bg-hairline z-50">
+    <div id="readingProgress" class="h-full bg-gradient-to-r from-indigoViz via-tealViz to-coralViz transition-all duration-100" style="width: 0%;"></div>
+  </div>
+
+  <!-- Mobile Sticky Chapter Bar -->
+  <nav class="lg:hidden sticky top-1 z-40 bg-paper/95 backdrop-blur border-b border-hairline px-4 py-2.5 overflow-x-auto">
+    <div class="flex items-center gap-2 min-w-max">
+      <a href="#ch1" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">1. Neuron</a>
+      <a href="#ch2" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">2. Loop</a>
+      <a href="#ch3" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">3. Activations</a>
+      <a href="#ch4" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">4. Loss</a>
+      <a href="#ch5" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">5. GD &amp; LR</a>
+      <a href="#ch6" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">6. Backprop</a>
+      <a href="#ch7" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">7. Batches</a>
+      <a href="#ch8" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">8. Regularization</a>
+      <a href="#ch9" class="mobile-nav-link text-xs font-medium px-3 py-1.5 rounded-full border border-hairline text-slateInk transition">9. Cheat Sheet</a>
+    </div>
+  </nav>
+
+  <!-- Main Editorial Layout -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24 lg:grid lg:grid-cols-[240px_1fr] lg:gap-12">
+
+    <!-- Desktop Sticky Left Sidebar -->
+    <aside class="hidden lg:block">
+      <div class="sticky top-10">
+        <div class="mb-6">
+          <span class="inline-block font-mono text-[11px] uppercase tracking-widest text-indigoViz font-semibold bg-indigoViz/10 px-2.5 py-1 rounded-full mb-2">Interactive Essay</span>
+          <p class="font-serif font-bold text-lg text-ink leading-snug">Neural Networks Explained</p>
+          <p class="text-xs text-slateInk mt-1">9 interactive chapters</p>
+        </div>
+        <nav id="desktopNav" class="flex flex-col space-y-1 border-l border-hairline">
+          <a href="#ch1" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">1. Biological vs. Artificial</a>
+          <a href="#ch2" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">2. The 4-Step Training Loop</a>
+          <a href="#ch3" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">3. Activation Functions</a>
+          <a href="#ch4" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">4. Loss Functions</a>
+          <a href="#ch5" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">5. Gradient Descent &amp; LR</a>
+          <a href="#ch6" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">6. Backprop &amp; Tricks</a>
+          <a href="#ch7" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">7. Batches &amp; Epochs</a>
+          <a href="#ch8" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">8. Regularization</a>
+          <a href="#ch9" class="nav-link pl-3.5 py-1.5 text-sm text-slateInk border-l-2 border-transparent hover:text-ink transition rounded-r-md">9. Hyperparameter Sheet</a>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Essay Content -->
+    <main class="max-w-3xl mx-auto lg:mx-0 w-full space-y-20">
+
+      <!-- Editorial Hero Header -->
+      <header class="border-b border-hairline pb-10">
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          <span class="font-mono text-xs uppercase tracking-wider text-indigoViz font-semibold">Deep Learning Foundations</span>
+          <span class="text-slateInk/40">•</span>
+          <span class="font-mono text-xs text-slateInk">Visual Interactive Guide</span>
+        </div>
+        <h1 class="font-serif text-4xl sm:text-5xl font-bold text-ink tracking-tight leading-[1.12] mb-5">
+          Neural Networks Explained: From Biological Inspiration to Regularization
+        </h1>
+        <p class="text-lg text-slateInk leading-relaxed">
+          A hands-on visual essay walking through how neural networks actually compute, learn, fail, and generalize. Drag sliders, probe derivatives, and watch gradients flow to build lasting intuition for every core building block.
+        </p>
+      </header>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 1: BIOLOGICAL VS ARTIFICIAL NEURON (THE PERCEPTRON)           -->
+      <!-- ===================================================================== -->
+      <section id="ch1" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 01</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Biological vs. Artificial Neuron</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            Artificial neural networks borrow their core blueprint from nature's decision-making unit: the biological neuron. A single artificial neuron—a <strong>Perceptron</strong>—receives numerical inputs, weights each by its importance, sums them with a bias <span class="math-inline">z = w₁x₁ + w₂x₂ + b</span>, and passes the total through an activation function to produce an output.
+          </p>
+        </div>
+
+        <!-- Side-by-side Mapping Table -->
+        <div class="viz-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-paper border-b border-hairline text-xs uppercase tracking-wider text-slateInk font-mono">
+                  <th class="py-3 px-4">Biological Neuron</th>
+                  <th class="py-3 px-4">Artificial Neuron</th>
+                  <th class="py-3 px-4">What It Does</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-hairline">
+                <tr class="hover:bg-paper/60 transition">
+                  <td class="py-3 px-4 font-semibold text-tealViz">Dendrites</td>
+                  <td class="py-3 px-4 font-mono font-medium text-indigoViz">Inputs (x)</td>
+                  <td class="py-3 px-4 text-slateInk">Receives incoming data (like pixel brightness or numbers).</td>
+                </tr>
+                <tr class="hover:bg-paper/60 transition">
+                  <td class="py-3 px-4 font-semibold text-tealViz">Synapse Strength</td>
+                  <td class="py-3 px-4 font-mono font-medium text-indigoViz">Weights (w)</td>
+                  <td class="py-3 px-4 text-slateInk">Decides how important each input is.</td>
+                </tr>
+                <tr class="hover:bg-paper/60 transition">
+                  <td class="py-3 px-4 font-semibold text-tealViz">Soma (Cell Body)</td>
+                  <td class="py-3 px-4 font-mono font-medium text-indigoViz">Summation (Σ wᵢxᵢ + b)</td>
+                  <td class="py-3 px-4 text-slateInk">Multiplies inputs by weights and adds everything together with bias.</td>
+                </tr>
+                <tr class="hover:bg-paper/60 transition">
+                  <td class="py-3 px-4 font-semibold text-tealViz">Threshold (Axon Hillock)</td>
+                  <td class="py-3 px-4 font-mono font-medium text-indigoViz">Activation Function f(z)</td>
+                  <td class="py-3 px-4 text-slateInk">Checks if the total is strong enough and shapes the final signal.</td>
+                </tr>
+                <tr class="hover:bg-paper/60 transition">
+                  <td class="py-3 px-4 font-semibold text-tealViz">Axon</td>
+                  <td class="py-3 px-4 font-mono font-medium text-indigoViz">Output (y)</td>
+                  <td class="py-3 px-4 text-slateInk">Sends the final result forward to the next layer of neurons.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Interactive Perceptron Playground -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">Interactive Perceptron Playground</h3>
+              <p class="text-xs text-slateInk mt-0.5">Adjust inputs, weights, and bias to see edge thickness, color, and output respond in real time.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-paper p-1 rounded-lg border border-hairline" id="percActBtns">
+              <button data-act="step" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition text-slateInk hover:text-ink">Step</button>
+              <button data-act="sigmoid" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition bg-indigoViz text-white shadow-sm">Sigmoid</button>
+              <button data-act="relu" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition text-slateInk hover:text-ink">ReLU</button>
+            </div>
+          </div>
+
+          <!-- Live SVG Perceptron Diagram -->
+          <div class="bg-paper rounded-xl border border-hairline p-3 overflow-hidden">
+            <svg id="perceptronSvg" viewBox="0 0 640 230" class="w-full h-auto">
+              <!-- Edges -->
+              <line id="edge1" x1="100" y1="65" x2="290" y2="115" stroke="#3B4CCA" stroke-width="4" stroke-linecap="round" />
+              <line id="edge2" x1="100" y1="165" x2="290" y2="115" stroke="#E05A47" stroke-width="4" stroke-linecap="round" />
+              <line x1="330" y1="115" x2="430" y2="115" stroke="#1A1A2E" stroke-width="2.5" stroke-dasharray="4 3" />
+              <line x1="490" y1="115" x2="555" y2="115" stroke="#0D9488" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- Weight Labels on Edges -->
+              <g>
+                <rect x="165" y="64" width="66" height="22" rx="6" fill="#FFFFFF" stroke="#E2E8F0" />
+                <text id="svgW1" x="198" y="79" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#3B4CCA">w₁=1.2</text>
+              </g>
+              <g>
+                <rect x="165" y="142" width="66" height="22" rx="6" fill="#FFFFFF" stroke="#E2E8F0" />
+                <text id="svgW2" x="198" y="157" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#E05A47">w₂=-0.8</text>
+              </g>
+
+              <!-- Input Nodes -->
+              <g>
+                <circle cx="80" cy="65" r="28" fill="#FFFFFF" stroke="#3B4CCA" stroke-width="2.5" />
+                <text x="80" y="61" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#4A5568">x₁</text>
+                <text id="svgX1" x="80" y="77" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="#1A1A2E">1.0</text>
+              </g>
+              <g>
+                <circle cx="80" cy="165" r="28" fill="#FFFFFF" stroke="#3B4CCA" stroke-width="2.5" />
+                <text x="80" y="161" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#4A5568">x₂</text>
+                <text id="svgX2" x="80" y="177" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="#1A1A2E">0.5</text>
+              </g>
+
+              <!-- Bias Input -->
+              <line x1="305" y1="36" x2="305" y2="80" stroke="#D97706" stroke-width="2" stroke-dasharray="3 3" />
+              <rect x="267" y="14" width="76" height="24" rx="12" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+              <text id="svgBias" x="305" y="30" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#B45309">b = 0.2</text>
+
+              <!-- Summation Node (Soma) -->
+              <circle cx="305" cy="115" r="34" fill="#FFFFFF" stroke="#1A1A2E" stroke-width="2.5" />
+              <text x="305" y="109" text-anchor="middle" font-family="Newsreader" font-size="16" font-weight="700" fill="#1A1A2E">Σ</text>
+              <text id="svgZ" x="305" y="128" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#3B4CCA">z=1.00</text>
+
+              <!-- Activation Box -->
+              <rect x="430" y="83" width="64" height="64" rx="12" fill="#FFF7ED" stroke="#D97706" stroke-width="2" />
+              <text id="svgActName" x="462" y="111" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="#B45309">σ(z)</text>
+              <text x="462" y="128" text-anchor="middle" font-family="Inter" font-size="10" fill="#92400E">Activation</text>
+
+              <!-- Output Node (Axon) -->
+              <circle cx="585" cy="115" r="30" fill="#0D9488" />
+              <text x="585" y="110" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#CCFBF1">y</text>
+              <text id="svgY" x="585" y="127" text-anchor="middle" font-family="JetBrains Mono" font-size="14" font-weight="700" fill="#FFFFFF">0.73</text>
+            </svg>
+          </div>
+
+          <!-- Live Equation Readout -->
+          <div id="percEq" class="math-block text-xs sm:text-sm">
+            z = (1.2)(1.0) + (-0.8)(0.5) + 0.2 = 1.00 &nbsp;→&nbsp; y = σ(1.00) = 0.731
+          </div>
+
+          <!-- Sliders Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-1">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slateInk">Input x₁</span><strong id="valX1" class="text-ink">1.0</strong></div>
+              <input id="slX1" type="range" min="-2" max="2" step="0.1" value="1.0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slateInk">Input x₂</span><strong id="valX2" class="text-ink">0.5</strong></div>
+              <input id="slX2" type="range" min="-2" max="2" step="0.1" value="0.5" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-indigoViz">Weight w₁</span><strong id="valW1" class="text-indigoViz">1.2</strong></div>
+              <input id="slW1" type="range" min="-3" max="3" step="0.1" value="1.2" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-coralViz">Weight w₂</span><strong id="valW2" class="text-coralViz">-0.8</strong></div>
+              <input id="slW2" type="range" min="-3" max="3" step="0.1" value="-0.8" class="w-full coral-slider" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-amberViz">Bias b</span><strong id="valB" class="text-amberViz">0.2</strong></div>
+              <input id="slB" type="range" min="-3" max="3" step="0.1" value="0.2" class="w-full amber-slider" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 2: THE 4-STEP TRAINING LOOP & PARAMETERS VS HYPERPARAMETERS   -->
+      <!-- ===================================================================== -->
+      <section id="ch2" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 02</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">The 4-Step Training Loop</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            Every neural network—whether a 3-layer MLP or a 100-billion-parameter LLM—learns by repeating the exact same 4-step cycle. Before hitting "Run", it helps to separate what the network learns automatically from what you choose yourself.
+          </p>
+        </div>
+
+        <!-- Parameters vs Hyperparameters Card -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="viz-card p-5 border-t-4 border-t-indigoViz">
+            <span class="font-mono text-xs uppercase tracking-wider text-indigoViz font-semibold">Learned Automatically</span>
+            <h3 class="font-serif text-xl font-bold text-ink mt-1">Parameters (W, b)</h3>
+            <p class="text-sm text-slateInk mt-2 leading-relaxed">
+              The <strong>weights (W)</strong> and <strong>biases (b)</strong> inside every neuron. The network updates these automatically during training using backpropagation and gradient descent.
+            </p>
+          </div>
+          <div class="viz-card p-5 border-t-4 border-t-amberViz">
+            <span class="font-mono text-xs uppercase tracking-wider text-amberViz font-semibold">Chosen By You</span>
+            <h3 class="font-serif text-xl font-bold text-ink mt-1">Hyperparameters</h3>
+            <p class="text-sm text-slateInk mt-2 leading-relaxed">
+              Every design choice and training dial you set before hitting "Run" (learning rate, batch size, number of layers, dropout). The network <strong>cannot</strong> learn these through standard gradient descent.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive 4-Step Training Loop Stepper -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">Interactive Training Loop Stepper</h3>
+              <p class="text-xs text-slateInk mt-0.5">Step through how a mini neural network makes a guess, measures error, assigns blame, and updates weights.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="loopPrev" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-hairline bg-paper hover:bg-hairline/50 transition">← Prev</button>
+              <button id="loopPlay" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigoViz text-white hover:opacity-90 transition">▶ Auto-Play</button>
+              <button id="loopNext" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-hairline bg-paper hover:bg-hairline/50 transition">Next →</button>
+            </div>
+          </div>
+
+          <!-- Step Pills -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="loopStepPills">
+            <button data-step="0" class="text-left p-2.5 rounded-lg border text-xs font-medium transition bg-indigoViz text-white border-indigoViz">1. Forward Pass</button>
+            <button data-step="1" class="text-left p-2.5 rounded-lg border text-xs font-medium transition bg-paper text-slateInk border-hairline">2. Measure Loss</button>
+            <button data-step="2" class="text-left p-2.5 rounded-lg border text-xs font-medium transition bg-paper text-slateInk border-hairline">3. Backward Pass</button>
+            <button data-step="3" class="text-left p-2.5 rounded-lg border text-xs font-medium transition bg-paper text-slateInk border-hairline">4. Update Weights</button>
+          </div>
+
+          <!-- SVG Mini Network -->
+          <div class="bg-paper rounded-xl border border-hairline p-4">
+            <svg id="loopSvg" viewBox="0 0 640 200" class="w-full h-auto">
+              <defs>
+                <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#3B4CCA" />
+                </marker>
+                <marker id="arrowCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#E05A47" />
+                </marker>
+              </defs>
+
+              <!-- Forward Edges -->
+              <g id="loopFwdEdges" stroke="#CBD5E1" stroke-width="2.5">
+                <line x1="95" y1="60" x2="245" y2="55" />
+                <line x1="95" y1="60" x2="245" y2="145" />
+                <line x1="95" y1="140" x2="245" y2="55" />
+                <line x1="95" y1="140" x2="245" y2="145" />
+                <line x1="295" y1="55" x2="435" y2="100" />
+                <line x1="295" y1="145" x2="435" y2="100" />
+              </g>
+
+              <!-- Backward Gradient Flow Overlay (Hidden unless Step 3) -->
+              <g id="loopBwdOverlay" opacity="0" stroke="#E05A47" stroke-width="3" stroke-dasharray="6 4">
+                <line x1="435" y1="100" x2="295" y2="55" marker-end="url(#arrowCoral)" />
+                <line x1="435" y1="100" x2="295" y2="145" marker-end="url(#arrowCoral)" />
+                <line x1="245" y1="55" x2="105" y2="60" marker-end="url(#arrowCoral)" />
+                <line x1="245" y1="145" x2="105" y2="140" marker-end="url(#arrowCoral)" />
+              </g>
+
+              <!-- Nodes: Input Layer -->
+              <text x="70" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">INPUT</text>
+              <circle cx="70" cy="60" r="22" fill="#FFFFFF" stroke="#3B4CCA" stroke-width="2.5" />
+              <text x="70" y="64" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="600" fill="#1A1A2E">x₁</text>
+              <circle cx="70" cy="140" r="22" fill="#FFFFFF" stroke="#3B4CCA" stroke-width="2.5" />
+              <text x="70" y="144" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="600" fill="#1A1A2E">x₂</text>
+
+              <!-- Nodes: Hidden Layer -->
+              <text x="270" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">HIDDEN</text>
+              <circle id="loopH1" cx="270" cy="55" r="24" fill="#FFFFFF" stroke="#1A1A2E" stroke-width="2.5" />
+              <text x="270" y="59" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="600" fill="#1A1A2E">h₁</text>
+              <circle id="loopH2" cx="270" cy="145" r="24" fill="#FFFFFF" stroke="#1A1A2E" stroke-width="2.5" />
+              <text x="270" y="149" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="600" fill="#1A1A2E">h₂</text>
+
+              <!-- Node: Output Layer -->
+              <text x="460" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">OUTPUT</text>
+              <circle id="loopOut" cx="460" cy="100" r="26" fill="#FFFFFF" stroke="#0D9488" stroke-width="2.5" />
+              <text x="460" y="104" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="#0D9488">ŷ</text>
+
+              <!-- Loss Box -->
+              <line id="loopLossLine" x1="486" y1="100" x2="532" y2="100" stroke="#CBD5E1" stroke-width="2.5" />
+              <rect id="loopLossBox" x="535" y="72" width="88" height="56" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
+              <text x="579" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="#E05A47">LOSS</text>
+              <text x="579" y="114" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">L(y, ŷ)</text>
+            </svg>
+          </div>
+
+          <!-- Dynamic Step Explanation -->
+          <div id="loopInfo" class="bg-paper rounded-xl border border-hairline p-4 space-y-2">
+            <h4 id="loopTitle" class="font-serif text-lg font-bold text-indigoViz">1. Forward Pass — Making a Guess</h4>
+            <p id="loopDesc" class="text-sm text-slateInk">Data flows left-to-right: Input Layer → Hidden Layer(s) → Output Layer to produce a prediction ŷ.</p>
+            <div id="loopMath" class="math-block text-xs">ŷ = f(W₂ · f(W₁ · x + b₁) + b₂)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 3: ACTIVATION FUNCTIONS: INTUITION, DERIVATIVES & FAILURES    -->
+      <!-- ===================================================================== -->
+      <section id="ch3" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 03</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Activation Functions: Intuition, Derivatives &amp; Failure Modes</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            Without non-linear activation functions, stacking 100 neural network layers collapses into a single linear equation. Always evaluate any activation function through three lenses:
+          </p>
+        </div>
+
+        <!-- 3 Golden Rules -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="viz-card p-4">
+            <span class="font-mono text-xs font-bold text-indigoViz">01 / GEOMETRY</span>
+            <p class="text-sm text-ink font-semibold mt-1">Math &amp; Geometric Intuition</p>
+            <p class="text-xs text-slateInk mt-1">How it bends and transforms input space.</p>
+          </div>
+          <div class="viz-card p-4">
+            <span class="font-mono text-xs font-bold text-coralViz">02 / BACKPROP</span>
+            <p class="text-sm text-ink font-semibold mt-1">Derivative Behavior</p>
+            <p class="text-xs text-slateInk mt-1">What happens to the gradient f'(z) as it multiplies across layers.</p>
+          </div>
+          <div class="viz-card p-4">
+            <span class="font-mono text-xs font-bold text-tealViz">03 / ENGINEERING</span>
+            <p class="text-sm text-ink font-semibold mt-1">Failure Mode &amp; Fix</p>
+            <p class="text-xs text-slateInk mt-1">Why networks break when you pick the wrong one.</p>
+          </div>
+        </div>
+
+        <!-- Interactive Activation & Derivative Lab -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-serif text-xl font-bold text-ink">Interactive Activation &amp; Derivative Lab</h3>
+              <div class="flex items-center gap-4 text-xs font-mono">
+                <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-indigoViz inline-block"></span> f(z)</span>
+                <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-coralViz inline-block"></span> f'(z)</span>
+              </div>
+            </div>
+
+            <!-- 3 Families Selector Pills -->
+            <div class="space-y-2" id="actFamilyPills">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-mono uppercase text-slateInk w-28">Saturating:</span>
+                <button data-fn="sigmoid" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-indigoViz bg-indigoViz text-white transition">Sigmoid</button>
+                <button data-fn="tanh" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">Tanh</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-mono uppercase text-slateInk w-28">Piecewise-Lin:</span>
+                <button data-fn="relu" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">ReLU</button>
+                <button data-fn="leaky" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">Leaky ReLU / PReLU</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-mono uppercase text-slateInk w-28">Smooth Modern:</span>
+                <button data-fn="elu" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">ELU</button>
+                <button data-fn="swish" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">Swish / SiLU</button>
+                <button data-fn="gelu" class="act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition">GELU</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Curve Canvas Plot -->
+          <div class="bg-paper rounded-xl border border-hairline p-2">
+            <canvas id="actCanvas" class="w-full h-64 block"></canvas>
+          </div>
+
+          <!-- Probe Slider & Optional Alpha Slider -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-slateInk">Probe Input z ∈ [-6, 6]</span>
+                <strong id="actZVal" class="text-ink">z = 0.00</strong>
+              </div>
+              <input id="actZSlider" type="range" min="-6" max="6" step="0.1" value="0" class="w-full" />
+            </div>
+            <div id="alphaControl" class="hidden">
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-amberViz">Negative Slope α</span>
+                <strong id="actAlphaVal" class="text-amberViz">0.10</strong>
+              </div>
+              <input id="actAlphaSlider" type="range" min="0.01" max="0.5" step="0.01" value="0.10" class="w-full amber-slider" />
+            </div>
+          </div>
+
+          <!-- Live Readouts + 10-Layer Gradient Survival Bar -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-paper p-4 rounded-xl border border-hairline">
+            <div>
+              <span class="text-[11px] font-mono uppercase text-slateInk">Output f(z)</span>
+              <p id="actFVal" class="font-mono text-lg font-bold text-indigoViz">0.500</p>
+            </div>
+            <div>
+              <span class="text-[11px] font-mono uppercase text-slateInk">Derivative f'(z)</span>
+              <p id="actDVal" class="font-mono text-lg font-bold text-coralViz">0.250</p>
+            </div>
+            <div>
+              <div class="flex justify-between items-center">
+                <span class="text-[11px] font-mono uppercase text-slateInk">10-Layer Survival |f'(z)|¹⁰</span>
+                <span id="actSurvPct" class="font-mono text-xs font-bold text-coralViz">0.0001%</span>
+              </div>
+              <div class="w-full h-2.5 bg-hairline rounded-full overflow-hidden mt-2">
+                <div id="actSurvBar" class="h-full bg-coralViz transition-all duration-150" style="width: 1%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Info Panel -->
+          <div id="actInfoPanel" class="space-y-3 pt-2 border-t border-hairline text-sm">
+            <div class="math-block text-xs sm:text-sm" id="actFormula"></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-tealViz/5 border border-tealViz/20 rounded-lg p-3.5">
+                <span class="font-mono text-[11px] font-bold uppercase text-tealViz">Where It's Used Today</span>
+                <p id="actUsage" class="text-slateInk text-xs sm:text-sm mt-1 leading-relaxed"></p>
+              </div>
+              <div class="bg-coralViz/5 border border-coralViz/20 rounded-lg p-3.5">
+                <span class="font-mono text-[11px] font-bold uppercase text-coralViz">Exact Failure Mode</span>
+                <p id="actFailure" class="text-slateInk text-xs sm:text-sm mt-1 leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 4: LOSS FUNCTIONS (MSE, BCE, CCE)                             -->
+      <!-- ===================================================================== -->
+      <section id="ch4" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 04</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Loss Functions: Measuring How Wrong We Are</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            A loss function compresses the gap between the network's prediction <span class="math-inline">ŷ</span> and the true answer <span class="math-inline">y</span> into a single scalar score. Choose the loss that matches your task:
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="viz-card p-4 space-y-2">
+            <span class="font-mono text-xs font-bold text-indigoViz">REGRESSION</span>
+            <h3 class="font-serif text-lg font-bold text-ink">Mean Squared Error</h3>
+            <p class="font-mono text-xs bg-paper p-2 rounded border border-hairline">MSE = (1/N) Σ (yᵢ − ŷᵢ)²</p>
+            <p class="text-xs text-slateInk">For predicting continuous numbers (prices, temperatures, trajectories).</p>
+          </div>
+          <div class="viz-card p-4 space-y-2">
+            <span class="font-mono text-xs font-bold text-coralViz">BINARY (YES / NO)</span>
+            <h3 class="font-serif text-lg font-bold text-ink">Binary Cross-Entropy</h3>
+            <p class="font-mono text-xs bg-paper p-2 rounded border border-hairline">BCE = −[y·ln(ŷ)+(1−y)·ln(1−ŷ)]</p>
+            <p class="text-xs text-slateInk">Paired with <strong>Sigmoid</strong>. Severely punishes confident wrong guesses.</p>
+          </div>
+          <div class="viz-card p-4 space-y-2">
+            <span class="font-mono text-xs font-bold text-tealViz">MULTI-CLASS</span>
+            <h3 class="font-serif text-lg font-bold text-ink">Categorical Cross-Entropy</h3>
+            <p class="font-mono text-xs bg-paper p-2 rounded border border-hairline">CCE = −Σ yᵢ · ln(ŷᵢ)</p>
+            <p class="text-xs text-slateInk">Paired with <strong>Softmax</strong> when choosing 1 class out of K categories.</p>
+          </div>
+        </div>
+
+        <!-- Interactive Loss Explorer -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">Interactive Loss Explorer: BCE vs. MSE</h3>
+              <p class="text-xs text-slateInk mt-0.5">See why Cross-Entropy explodes when the model is confident and wrong, while MSE stays flat.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-paper p-1 rounded-lg border border-hairline" id="lossLabelBtns">
+              <button data-y="1" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md bg-indigoViz text-white transition">True y = 1</button>
+              <button data-y="0" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md text-slateInk transition">True y = 0</button>
+            </div>
+          </div>
+
+          <!-- Preset Buttons from Notes -->
+          <div class="flex flex-wrap gap-2">
+            <button data-preset="0.95" class="loss-preset text-xs font-mono px-3 py-1.5 rounded-full border border-tealViz/40 bg-tealViz/10 text-tealViz font-semibold hover:bg-tealViz/20 transition">0.95 (Confident &amp; Right → 0.05)</button>
+            <button data-preset="0.50" class="loss-preset text-xs font-mono px-3 py-1.5 rounded-full border border-amberViz/40 bg-amberViz/10 text-amberViz font-semibold hover:bg-amberViz/20 transition">0.50 (Unsure → 0.69)</button>
+            <button data-preset="0.01" class="loss-preset text-xs font-mono px-3 py-1.5 rounded-full border border-coralViz/40 bg-coralViz/10 text-coralViz font-semibold hover:bg-coralViz/20 transition">0.01 (Confident &amp; Wrong → 4.61!)</button>
+          </div>
+
+          <!-- SVG Loss Curve -->
+          <div class="bg-paper rounded-xl border border-hairline p-3">
+            <svg id="lossSvg" viewBox="0 0 600 220" class="w-full h-auto"></svg>
+          </div>
+
+          <!-- Slider + Readouts -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+            <div class="sm:col-span-1">
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-slateInk">Predicted ŷ</span>
+                <strong id="lossYhatVal" class="text-ink">0.95</strong>
+              </div>
+              <input id="lossSlider" type="range" min="0.01" max="0.99" step="0.01" value="0.95" class="w-full coral-slider" />
+            </div>
+            <div class="bg-coralViz/5 border border-coralViz/20 rounded-lg p-3">
+              <span class="text-[11px] font-mono uppercase text-coralViz">BCE Loss</span>
+              <p id="lossBceVal" class="font-mono text-xl font-bold text-coralViz">0.051</p>
+            </div>
+            <div class="bg-indigoViz/5 border border-indigoViz/20 rounded-lg p-3">
+              <span class="text-[11px] font-mono uppercase text-indigoViz">MSE Loss</span>
+              <p id="lossMseVal" class="font-mono text-xl font-bold text-indigoViz">0.003</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 5: GRADIENT DESCENT, LEARNING RATE & VALLEY CURVATURE         -->
+      <!-- ===================================================================== -->
+      <section id="ch5" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 05</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Gradient Descent, Learning Rate &amp; Valley Curvature</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            The gradient <span class="math-inline">dL/dw</span> points uphill; subtracting a fraction of it moves us downhill toward lower loss: <span class="math-inline">θₜ₊₁ = θₜ − η ∇L(θₜ)</span>. Always normalize/scale inputs (e.g., 0–1 or mean 0, std 1) so <span class="math-inline">η</span> stays well-behaved.
+          </p>
+        </div>
+
+        <div class="math-block text-xs sm:text-sm">
+          Stability Bound: <strong>η &lt; 2 / curvature</strong> &nbsp;|&nbsp; Plain SGD shares one global η across all weights (simple, zero extra memory), whereas <strong>Adam / AdamW</strong> scale η per weight using gradient history.
+        </div>
+
+        <!-- Interactive Loss Valley Simulator -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">Interactive Loss Valley Simulator</h3>
+              <p class="text-xs text-slateInk mt-0.5">Watch a weight roll down L(w) = ½ · curvature · w². Push η past 2/curvature to watch it slam the canyon walls.</p>
+            </div>
+            <span id="gdStatusBadge" class="font-mono text-xs font-semibold px-3 py-1 rounded-full bg-tealViz/10 text-tealViz border border-tealViz/30">Converging Smoothly</span>
+          </div>
+
+          <div class="bg-paper rounded-xl border border-hairline p-2">
+            <canvas id="gdCanvas" class="w-full h-60 block"></canvas>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-indigoViz">Learning Rate (η)</span>
+                <strong id="gdLrVal" class="text-indigoViz">0.20</strong>
+              </div>
+              <input id="gdLrSlider" type="range" min="0.02" max="1.5" step="0.02" value="0.20" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-amberViz">Valley Curvature (Wide Bowl → Steep Canyon)</span>
+                <strong id="gdCurvVal" class="text-amberViz">2.0</strong>
+              </div>
+              <input id="gdCurvSlider" type="range" min="0.5" max="5.0" step="0.1" value="2.0" class="w-full amber-slider" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-hairline">
+            <div class="flex items-center gap-2">
+              <button id="gdStepBtn" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigoViz text-white hover:opacity-90 transition">Step Once</button>
+              <button id="gdAutoBtn" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-indigoViz text-indigoViz hover:bg-indigoViz/5 transition">▶ Auto-Run</button>
+              <button id="gdResetBtn" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-hairline bg-paper text-slateInk hover:text-ink transition">↺ Reset</button>
+            </div>
+            <div class="text-xs font-mono text-slateInk">
+              Safe Bound (2/curv): <strong id="gdBoundVal" class="text-ink">1.00</strong> &nbsp;|&nbsp; Step: <strong id="gdStepCount" class="text-ink">0</strong> &nbsp;|&nbsp; w: <strong id="gdWVal" class="text-indigoViz">2.50</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 6: BACKPROPAGATION & NON-DIFFERENTIABLE TRICKS                -->
+      <!-- ===================================================================== -->
+      <section id="ch6" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 06</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Backpropagation &amp; Non-Differentiable Tricks</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            Backpropagation is simply the calculus <strong>Chain Rule</strong> applied systematically from right to left—multiplying sensitivities along the chain so every buried weight learns its exact share of the blame.
+          </p>
+        </div>
+
+        <div class="bg-amberViz/10 border border-amberViz/30 rounded-xl p-4 text-sm text-ink">
+          <strong class="font-mono text-xs uppercase text-amberViz block mb-1">Crucial Distinction</strong>
+          Backpropagation <strong>never</strong> touches the learning rate (η) and <strong>never</strong> changes a single weight. Its sole job is to hand back a list of exact slopes (gradients). Only after backprop finishes does the optimizer update the weights.
+        </div>
+
+        <!-- Interactive 4-Technique Switcher -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div>
+            <h3 class="font-serif text-xl font-bold text-ink">What When a Function Has No Derivative?</h3>
+            <p class="text-xs text-slateInk mt-0.5">Select one of the 4 standard deep learning workarounds to compare its Forward Pass vs. Backward Pass.</p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="ndTabs">
+            <button data-nd="surrogate" class="nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-indigoViz text-white border-indigoViz">1. Smooth Surrogates</button>
+            <button data-nd="subgrad" class="nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-paper text-slateInk border-hairline">2. Subgradients</button>
+            <button data-nd="ste" class="nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-paper text-slateInk border-hairline">3. Straight-Through (STE)</button>
+            <button data-nd="zero" class="nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-paper text-slateInk border-hairline">4. Zero-Order / RL</button>
+          </div>
+
+          <div id="ndContent" class="space-y-4">
+            <p id="ndDesc" class="text-sm text-slateInk leading-relaxed"></p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-indigoViz/5 border border-indigoViz/20 rounded-xl p-4">
+                <span class="font-mono text-[11px] uppercase font-bold text-indigoViz">→ Forward Pass (Training / Inference)</span>
+                <p id="ndFwd" class="font-mono text-xs sm:text-sm text-ink mt-2 leading-relaxed"></p>
+              </div>
+              <div class="bg-coralViz/5 border border-coralViz/20 rounded-xl p-4">
+                <span class="font-mono text-[11px] uppercase font-bold text-coralViz">← Backward Pass (Gradient Flow)</span>
+                <p id="ndBwd" class="font-mono text-xs sm:text-sm text-ink mt-2 leading-relaxed"></p>
+              </div>
+            </div>
+            <p id="ndExample" class="text-xs font-mono text-tealViz bg-tealViz/5 border border-tealViz/20 rounded-lg px-3 py-2"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 7: BATCHING, EPOCHS, ITERATIONS & AVERAGE GRADIENT            -->
+      <!-- ===================================================================== -->
+      <section id="ch7" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 07</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Batching, Epochs, Iterations &amp; Average Gradient</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            In practice, we don't run separate backpropagations for every row. The standard path is: average the individual losses <span class="math-inline">(L₁…L_B)</span> into <strong>one scalar Batch Loss</strong>, run <strong>one backpropagation</strong>, and directly obtain the already-averaged gradient for every weight.
+          </p>
+        </div>
+
+        <!-- Interactive Batch & Epoch Simulator -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <h3 class="font-serif text-xl font-bold text-ink">Interactive Batch &amp; Epoch Simulator</h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slateInk">Dataset Size (N)</span><strong id="bNVal" class="text-ink">30</strong></div>
+              <input id="bNSlider" type="range" min="10" max="120" step="5" value="30" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-indigoViz">Batch Size (B)</span><strong id="bBVal" class="text-indigoViz">15</strong></div>
+              <input id="bBSlider" type="range" min="1" max="60" step="1" value="15" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-tealViz">Epochs</span><strong id="bEVal" class="text-tealViz">10</strong></div>
+              <input id="bESlider" type="range" min="1" max="30" step="1" value="10" class="w-full teal-slider" />
+            </div>
+          </div>
+
+          <!-- Computed Metrics -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-paper p-4 rounded-xl border border-hairline">
+            <div>
+              <span class="text-[11px] font-mono uppercase text-slateInk">Iterations / Epoch</span>
+              <p id="bIterPerEpoch" class="font-mono text-2xl font-bold text-indigoViz">2</p>
+            </div>
+            <div>
+              <span class="text-[11px] font-mono uppercase text-slateInk">Total Weight Updates</span>
+              <p id="bTotalUpdates" class="font-mono text-2xl font-bold text-tealViz">20</p>
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <span class="text-[11px] font-mono uppercase text-slateInk">Strategy</span>
+              <p id="bStrategy" class="font-mono text-sm font-bold text-ink mt-1">Mini-Batch GD</p>
+            </div>
+          </div>
+
+          <!-- Visual Block Grid of Batches in 1 Epoch -->
+          <div>
+            <p class="text-xs font-mono text-slateInk mb-2">1 Epoch Visualized (each colored group = 1 weight update):</p>
+            <div id="batchGrid" class="flex flex-wrap gap-1.5 p-3 bg-paper rounded-xl border border-hairline"></div>
+          </div>
+
+          <!-- Comparison Table -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead>
+                <tr class="border-b border-hairline text-slateInk">
+                  <th class="py-2 pr-3">Strategy</th>
+                  <th class="py-2 px-3">Batch (B)</th>
+                  <th class="py-2 px-3">Iters/Epoch</th>
+                  <th class="py-2 pl-3">Total Updates</th>
+                </tr>
+              </thead>
+              <tbody id="batchCompBody" class="divide-y divide-hairline"></tbody>
+            </table>
+          </div>
+
+          <!-- Optimizer Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-hairline text-xs">
+            <div class="bg-paper p-2.5 rounded-lg border border-hairline"><strong class="text-ink block">Plain SGD</strong><span class="text-slateInk">w = w − lr · g</span></div>
+            <div class="bg-paper p-2.5 rounded-lg border border-hairline"><strong class="text-ink block">SGD + Momentum</strong><span class="text-slateInk">Adds rolling velocity</span></div>
+            <div class="bg-paper p-2.5 rounded-lg border border-hairline"><strong class="text-ink block">RMSProp</strong><span class="text-slateInk">Scales step per weight</span></div>
+            <div class="bg-indigoViz/5 p-2.5 rounded-lg border border-indigoViz/30"><strong class="text-indigoViz block">Adam / AdamW</strong><span class="text-slateInk">Combines both (default)</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 8: REGULARIZATION & GENERALIZATION                            -->
+      <!-- ===================================================================== -->
+      <section id="ch8" class="scroll-mt-20 space-y-6">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 08</span>
+          <h2 class="font-serif text-3xl font-bold text-ink mt-1">Regularization &amp; Generalization</h2>
+          <p class="text-slateInk mt-2 leading-relaxed">
+            Before training, split data into three buckets: <strong>Training</strong> (updates weights), <strong>Validation</strong> (checked after each epoch, forward-pass only), and <strong>Test</strong> (locked away for one final unbiased grade). Regularization keeps the generalization gap small using three primary tools:
+          </p>
+        </div>
+
+        <!-- 8.1 Early Stopping & Generalization Chart -->
+        <div class="viz-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">1. Early Stopping &amp; The Generalization Gap</h3>
+              <p class="text-xs text-slateInk">Scrub across epochs to locate the minimum validation loss and patience window.</p>
+            </div>
+            <span id="regZoneBadge" class="font-mono text-xs font-semibold px-3 py-1 rounded-full bg-tealViz/10 text-tealViz border border-tealViz/30">Sweet Spot (Min Val Loss)</span>
+          </div>
+
+          <div class="bg-paper rounded-xl border border-hairline p-3">
+            <svg id="regSvg" viewBox="0 0 600 220" class="w-full h-auto"></svg>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slateInk">Epoch Scrubber</span><strong id="regEpochVal" class="text-ink">Epoch 45</strong></div>
+              <input id="regEpochSlider" type="range" min="1" max="100" step="1" value="45" class="w-full" />
+            </div>
+            <div class="text-xs font-mono bg-paper p-2.5 rounded-lg border border-hairline">
+              Train: <strong id="regTrainVal" class="text-indigoViz">0.24</strong> &nbsp;|&nbsp; Val: <strong id="regValVal" class="text-coralViz">0.34</strong>
+            </div>
+            <div class="text-xs font-mono bg-paper p-2.5 rounded-lg border border-hairline">
+              Generalization Gap: <strong id="regGapVal" class="text-ink">0.10</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8.2 L2 Weight Decay Mini-Explorer -->
+        <div class="viz-card p-5 sm:p-6 space-y-4">
+          <div>
+            <h3 class="font-serif text-xl font-bold text-ink">2. L2 Regularization (Weight Decay)</h3>
+            <p class="text-xs text-slateInk mt-0.5">Adds a penalty proportional to squared weights from Batch 1, shrinking w toward 0 on every update.</p>
+          </div>
+          <div class="math-block text-xs sm:text-sm">
+            L_total = L_data + (λ/2) Σ wⱼ² &nbsp;⇒&nbsp; w_new = (1 − ηλ)·w − η·g_data
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slateInk">Current Weight w</span><strong id="l2WVal">2.00</strong></div>
+              <input id="l2WSlider" type="range" min="-5" max="5" step="0.1" value="2.0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-mono mb-1"><span class="text-amberViz">Weight Decay λ</span><strong id="l2LVal" class="text-amberViz">0.10</strong></div>
+              <input id="l2LSlider" type="range" min="0" max="0.5" step="0.01" value="0.10" class="w-full amber-slider" />
+            </div>
+            <div class="bg-paper rounded-lg border border-hairline p-3 flex flex-col justify-center">
+              <span class="text-[11px] font-mono text-slateInk">Shrink Factor (1 − ηλ) @ η=0.1</span>
+              <p id="l2Result" class="font-mono text-sm font-bold text-indigoViz mt-0.5">w_new = 1.980 (shrank 1.0%)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8.3 Interactive Dropout Simulator -->
+        <div class="viz-card p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+            <div>
+              <h3 class="font-serif text-xl font-bold text-ink">3. Interactive Dropout Simulator</h3>
+              <p class="text-xs text-slateInk mt-0.5">Hidden neurons randomly drop (m=0) while survivors scale by 1/(1−p). Output layer is NEVER dropped.</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-paper p-1 rounded-lg border border-hairline" id="dropModeBtns">
+              <button data-mode="train" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md bg-indigoViz text-white transition">Training Mode</button>
+              <button data-mode="eval" class="px-3 py-1.5 text-xs font-mono font-semibold rounded-md text-slateInk transition">Validation / Test</button>
+            </div>
+          </div>
+
+          <div class="bg-paper rounded-xl border border-hairline p-3">
+            <svg id="dropoutSvg" viewBox="0 0 640 230" class="w-full h-auto"></svg>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex-1 min-w-[200px]">
+              <div class="flex justify-between text-xs font-mono mb-1">
+                <span class="text-coralViz">Drop Probability (p)</span>
+                <strong id="dropPVal" class="text-coralViz">0.40 (Scale: 1.67×)</strong>
+              </div>
+              <input id="dropPSlider" type="range" min="0" max="0.7" step="0.05" value="0.4" class="w-full coral-slider" />
+            </div>
+            <button id="dropRollBtn" class="px-4 py-2 text-xs font-semibold rounded-lg bg-ink text-white hover:opacity-90 transition">🎲 Roll New Mini-Batch Mask</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- CHAPTER 9: COMPLETE HYPERPARAMETER CHEAT SHEET                        -->
+      <!-- ===================================================================== -->
+      <section id="ch9" class="scroll-mt-20 space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-widest text-indigoViz font-semibold">Chapter 09</span>
+            <h2 class="font-serif text-3xl font-bold text-ink mt-1">Complete Hyperparameter Cheat Sheet</h2>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="hpFilters">
+            <button data-cat="all" class="hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-indigoViz text-white border border-indigoViz transition">All</button>
+            <button data-cat="Architecture" class="hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-white text-slateInk border border-hairline hover:border-indigoViz transition">Architecture</button>
+            <button data-cat="Training" class="hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-white text-slateInk border border-hairline hover:border-indigoViz transition">Training</button>
+            <button data-cat="Regularization" class="hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-white text-slateInk border border-hairline hover:border-indigoViz transition">Regularization</button>
+          </div>
+        </div>
+
+        <div class="viz-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-paper border-b border-hairline text-xs uppercase tracking-wider text-slateInk font-mono">
+                  <th class="py-3 px-4">Category</th>
+                  <th class="py-3 px-4">Hyperparameter</th>
+                  <th class="py-3 px-4">What It Controls</th>
+                  <th class="py-3 px-4">Typical Examples</th>
+                </tr>
+              </thead>
+              <tbody id="hpTableBody" class="divide-y divide-hairline"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="border-t border-hairline pt-8 text-center text-xs text-slateInk font-mono">
+        Neural Networks Explained — Interactive Visual Essay • Built from Deep Learning Study Notes
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- INTERACTIVE JAVASCRIPT ENGINE                                             -->
+  <!-- ========================================================================= -->
+  <script>
+    // =========================================================================
+    // 0. SCROLL PROGRESS & ACTIVE CHAPTER TRACKING
+    // =========================================================================
+    const sections = document.querySelectorAll('main section[id]');
+    const desktopLinks = document.querySelectorAll('#desktopNav a');
+    const mobileLinks = document.querySelectorAll('.mobile-nav-link');
+
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+      document.getElementById('readingProgress').style.width = `${pct}%`;
+
+      let currentId = 'ch1';
+      sections.forEach(sec => {
+        if (scrollTop >= sec.offsetTop - 160) currentId = sec.id;
+      });
+      desktopLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + currentId));
+      mobileLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + currentId));
+    });
+
+    // =========================================================================
+    // 1. CHAPTER 1: INTERACTIVE PERCEPTRON PLAYGROUND
+    // =========================================================================
+    let percAct = 'sigmoid';
+    const slX1 = document.getElementById('slX1'), slX2 = document.getElementById('slX2');
+    const slW1 = document.getElementById('slW1'), slW2 = document.getElementById('slW2');
+    const slB = document.getElementById('slB');
+
+    function updatePerceptron() {
+      const x1 = parseFloat(slX1.value), x2 = parseFloat(slX2.value);
+      const w1 = parseFloat(slW1.value), w2 = parseFloat(slW2.value);
+      const b = parseFloat(slB.value);
+      const z = w1 * x1 + w2 * x2 + b;
+
+      let y = 0, actSym = 'σ(z)';
+      if (percAct === 'step') { y = z >= 0 ? 1 : 0; actSym = 'step(z)'; }
+      else if (percAct === 'sigmoid') { y = 1 / (1 + Math.exp(-z)); actSym = 'σ(z)'; }
+      else { y = Math.max(0, z); actSym = 'ReLU(z)'; }
+
+      document.getElementById('valX1').textContent = x1.toFixed(1);
+      document.getElementById('valX2').textContent = x2.toFixed(1);
+      document.getElementById('valW1').textContent = w1.toFixed(1);
+      document.getElementById('valW2').textContent = w2.toFixed(1);
+      document.getElementById('valB').textContent = b.toFixed(1);
+
+      document.getElementById('svgX1').textContent = x1.toFixed(1);
+      document.getElementById('svgX2').textContent = x2.toFixed(1);
+      document.getElementById('svgW1').textContent = `w₁=${w1.toFixed(1)}`;
+      document.getElementById('svgW2').textContent = `w₂=${w2.toFixed(1)}`;
+      document.getElementById('svgBias').textContent = `b = ${b.toFixed(1)}`;
+      document.getElementById('svgZ').textContent = `z=${z.toFixed(2)}`;
+      document.getElementById('svgActName').textContent = actSym;
+      document.getElementById('svgY').textContent = y.toFixed(2);
+
+      const e1 = document.getElementById('edge1'), e2 = document.getElementById('edge2');
+      e1.setAttribute('stroke', w1 >= 0 ? '#3B4CCA' : '#E05A47');
+      e1.setAttribute('stroke-width', Math.max(1.5, Math.abs(w1) * 2.5));
+      e2.setAttribute('stroke', w2 >= 0 ? '#3B4CCA' : '#E05A47');
+      e2.setAttribute('stroke-width', Math.max(1.5, Math.abs(w2) * 2.5));
+
+      document.getElementById('percEq').textContent =
+        `z = (${w1.toFixed(1)})(${x1.toFixed(1)}) + (${w2.toFixed(1)})(${x2.toFixed(1)}) + (${b.toFixed(1)}) = ${z.toFixed(2)}  →  y = ${actSym.replace('z', z.toFixed(2))} = ${y.toFixed(3)}`;
+    }
+
+    [slX1, slX2, slW1, slW2, slB].forEach(el => el.addEventListener('input', updatePerceptron));
+    document.querySelectorAll('#percActBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        percAct = btn.dataset.act;
+        document.querySelectorAll('#percActBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition bg-indigoViz text-white shadow-sm'
+            : 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md transition text-slateInk hover:text-ink';
+        });
+        updatePerceptron();
+      });
+    });
+    updatePerceptron();
+
+    // =========================================================================
+    // 2. CHAPTER 2: 4-STEP TRAINING LOOP STEPPER
+    // =========================================================================
+    const loopSteps = [
+      {
+        title: '1. Forward Pass — Making a Guess',
+        desc: 'Data flows left-to-right: Input Layer → Hidden Layer(s) → Output Layer to produce a prediction ŷ.',
+        math: 'ŷ = f(W₂ · f(W₁ · x + b₁) + b₂)',
+        color: '#3B4CCA'
+      },
+      {
+        title: '2. Measuring the Error — Compute Loss',
+        desc: 'Compare the network’s guess ŷ against the true answer y to produce 1 scalar error number (Loss).',
+        math: 'Loss = L(y, ŷ)  (e.g. MSE or Cross-Entropy)',
+        color: '#D97706'
+      },
+      {
+        title: '3. Backward Pass — Assigning Blame',
+        desc: 'Gradients flow right-to-left via the Chain Rule, computing the exact slope ∂L/∂w for every weight.',
+        math: '∂L/∂w₁ = (∂L/∂ŷ) · (∂ŷ/∂h) · (∂h/∂w₁)',
+        color: '#E05A47'
+      },
+      {
+        title: '4. Updating the Weights',
+        desc: 'Every weight steps opposite to its gradient, scaled by the Learning Rate η, to reduce future error.',
+        math: 'New Weight = Old Weight − (η × Gradient)',
+        color: '#0D9488'
+      }
+    ];
+    let loopIdx = 0, loopTimer = null;
+
+    function renderLoopStep() {
+      const s = loopSteps[loopIdx];
+      document.getElementById('loopTitle').textContent = s.title;
+      document.getElementById('loopTitle').style.color = s.color;
+      document.getElementById('loopDesc').textContent = s.desc;
+      document.getElementById('loopMath').textContent = s.math;
+
+      document.querySelectorAll('#loopStepPills button').forEach((b, i) => {
+        b.className = i === loopIdx
+          ? 'text-left p-2.5 rounded-lg border text-xs font-medium transition bg-indigoViz text-white border-indigoViz'
+          : 'text-left p-2.5 rounded-lg border text-xs font-medium transition bg-paper text-slateInk border-hairline hover:border-indigoViz';
+      });
+
+      const fwd = document.getElementById('loopFwdEdges');
+      const bwd = document.getElementById('loopBwdOverlay');
+      const lossBox = document.getElementById('loopLossBox');
+      const lossLine = document.getElementById('loopLossLine');
+
+      fwd.setAttribute('stroke', loopIdx === 0 ? '#3B4CCA' : (loopIdx === 3 ? '#0D9488' : '#CBD5E1'));
+      fwd.setAttribute('stroke-width', loopIdx === 0 || loopIdx === 3 ? '3.5' : '2');
+      bwd.setAttribute('opacity', loopIdx === 2 ? '1' : '0');
+      lossBox.setAttribute('stroke', loopIdx === 1 ? '#D97706' : '#E2E8F0');
+      lossBox.setAttribute('fill', loopIdx === 1 ? '#FEF3C7' : '#FFFFFF');
+      lossLine.setAttribute('stroke', loopIdx === 1 ? '#D97706' : '#CBD5E1');
+    }
+
+    document.getElementById('loopPrev').addEventListener('click', () => { loopIdx = (loopIdx + 3) % 4; renderLoopStep(); });
+    document.getElementById('loopNext').addEventListener('click', () => { loopIdx = (loopIdx + 1) % 4; renderLoopStep(); });
+    document.querySelectorAll('#loopStepPills button').forEach(b => {
+      b.addEventListener('click', () => { loopIdx = parseInt(b.dataset.step); renderLoopStep(); });
+    });
+    document.getElementById('loopPlay').addEventListener('click', (e) => {
+      if (loopTimer) {
+        clearInterval(loopTimer); loopTimer = null; e.target.textContent = '▶ Auto-Play';
+      } else {
+        e.target.textContent = '⏸ Pause';
+        loopTimer = setInterval(() => { loopIdx = (loopIdx + 1) % 4; renderLoopStep(); }, 1800);
+      }
+    });
+    renderLoopStep();
+
+    // =========================================================================
+    // 3. CHAPTER 3: ACTIVATION & DERIVATIVE LAB
+    // =========================================================================
+    const activations = {
+      sigmoid: {
+        f: z => 1 / (1 + Math.exp(-z)),
+        d: z => { const s = 1 / (1 + Math.exp(-z)); return s * (1 - s); },
+        formula: "σ(z) = 1 / (1 + e⁻ᶻ)   |   σ'(z) = σ(z)(1 − σ(z))",
+        usage: "Strictly on the output layer for binary classification (Yes/No) or multi-label classification where probabilities don't need to sum to 1.",
+        failure: "Vanishing Gradients (peak derivative is 0.25; 0.25¹⁰ → 0 in deep networks) & Non-zero-centered outputs causing zig-zag weight updates."
+      },
+      tanh: {
+        f: z => Math.tanh(z),
+        d: z => 1 - Math.pow(Math.tanh(z), 2),
+        formula: "tanh(z) = (eᶻ − e⁻ᶻ)/(eᶻ + e⁻ᶻ)   |   tanh'(z) = 1 − tanh²(z)",
+        usage: "Inside RNN, LSTM, and GRU memory gates (values in (-1, 1) to add/subtract memory) and small physics-informed neural networks (PINNs).",
+        failure: "Zero-centered with peak derivative 1.0 (4× stronger than Sigmoid), but still saturates and suffers Vanishing Gradients when |z| > 3."
+      },
+      relu: {
+        f: z => Math.max(0, z),
+        d: z => z > 0 ? 1 : 0,
+        formula: "ReLU(z) = max(0, z)   |   ReLU'(z) = 1 if z > 0 else 0",
+        usage: "2012 AlexNet breakthrough. Constant slope 1.0 for z > 0 (no vanishing gradient), blazing fast (no exponentials), ~50% biological sparsity.",
+        failure: "The 'Dying ReLU' Problem: if a large learning rate pushes z < 0 for all samples, gradient is permanently 0 and the neuron becomes brain-dead."
+      },
+      leaky: {
+        f: (z, a) => z > 0 ? z : a * z,
+        d: (z, a) => z > 0 ? 1 : a,
+        formula: "LeakyReLU(z) = max(αz, z)   (PReLU makes α learnable)",
+        usage: "GANs (where sparse 0 gradients starve the Generator) and deep tabular models.",
+        failure: "Fixes Dying ReLU by keeping a small negative slope α so dead neurons can wake back up; slight extra hyperparameter tuning if α isn't learned."
+      },
+      elu: {
+        f: (z, a) => z > 0 ? z : a * (Math.exp(z) - 1),
+        d: (z, a) => z > 0 ? 1 : a * Math.exp(z),
+        formula: "ELU(z) = z if z > 0 else α(eᶻ − 1)",
+        usage: "Deep networks needing smoother negative behavior that pushes mean activations closer to zero without saturating on the positive side.",
+        failure: "Slower to compute than ReLU due to computing eᶻ for every negative input."
+      },
+      swish: {
+        f: z => z / (1 + Math.exp(-z)),
+        d: z => { const s = 1 / (1 + Math.exp(-z)); return s + z * s * (1 - s); },
+        formula: "Swish / SiLU(z) = z · σ(z) = z / (1 + e⁻ᶻ)",
+        usage: "Modern computer vision backbones (EfficientNet, YOLOv8, ConvNeXt) and diffusion models. Non-monotonic dip around z ≈ -1.28 acts as soft self-gating.",
+        failure: "Slightly higher compute cost than ReLU due to sigmoid evaluation, though negligible on modern GPUs."
+      },
+      gelu: {
+        f: z => 0.5 * z * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (z + 0.044715 * Math.pow(z, 3)))),
+        d: z => {
+          const eps = 1e-4;
+          const f = x => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * Math.pow(x, 3))));
+          return (f(z + eps) - f(z - eps)) / (2 * eps);
+        },
+        formula: "GELU(z) = z · Φ(z) ≈ 0.5z(1 + tanh[√(2/π)(z + 0.044715z³)])",
+        usage: "The undisputed standard in Large Language Models and Transformers (GPT, BERT, Llama, Claude, Vision Transformers).",
+        failure: "Smoothly attenuates small negative values probabilistically; slightly heavier compute than ReLU, though fused kernels make it fast."
+      }
+    };
+
+    let curAct = 'sigmoid';
+    const actCanvas = document.getElementById('actCanvas');
+    const actCtx = actCanvas.getContext('2d');
+    const actZSlider = document.getElementById('actZSlider');
+    const actAlphaSlider = document.getElementById('actAlphaSlider');
+
+    function drawActivationLab() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = actCanvas.getBoundingClientRect();
+      actCanvas.width = rect.width * dpr;
+      actCanvas.height = rect.height * dpr;
+      actCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const zMin = -6, zMax = 6, yMin = -2, yMax = 4;
+      const toX = z => ((z - zMin) / (zMax - zMin)) * (W - 40) + 20;
+      const toY = y => H - 20 - ((y - yMin) / (yMax - yMin)) * (H - 40);
+
+      actCtx.clearRect(0, 0, W, H);
+
+      // Axes
+      actCtx.strokeStyle = '#CBD5E1';
+      actCtx.lineWidth = 1;
+      actCtx.beginPath();
+      actCtx.moveTo(20, toY(0)); actCtx.lineTo(W - 20, toY(0));
+      actCtx.moveTo(toX(0), 15); actCtx.lineTo(toX(0), H - 15);
+      actCtx.stroke();
+
+      const fn = activations[curAct];
+      const alpha = parseFloat(actAlphaSlider.value);
+
+      // Draw f(z)
+      actCtx.strokeStyle = '#3B4CCA';
+      actCtx.lineWidth = 2.8;
+      actCtx.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const z = zMin + (i / 240) * (zMax - zMin);
+        const y = Math.max(yMin, Math.min(yMax, fn.f(z, alpha)));
+        if (i === 0) actCtx.moveTo(toX(z), toY(y)); else actCtx.lineTo(toX(z), toY(y));
+      }
+      actCtx.stroke();
+
+      // Draw f'(z) dashed
+      actCtx.strokeStyle = '#E05A47';
+      actCtx.lineWidth = 2.2;
+      actCtx.setLineDash([6, 4]);
+      actCtx.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const z = zMin + (i / 240) * (zMax - zMin);
+        const y = Math.max(yMin, Math.min(yMax, fn.d(z, alpha)));
+        if (i === 0) actCtx.moveTo(toX(z), toY(y)); else actCtx.lineTo(toX(z), toY(y));
+      }
+      actCtx.stroke();
+      actCtx.setLineDash([]);
+
+      // Probe vertical line & dots
+      const pz = parseFloat(actZSlider.value);
+      const pf = fn.f(pz, alpha);
+      const pd = fn.d(pz, alpha);
+
+      actCtx.strokeStyle = '#94A3B8';
+      actCtx.lineWidth = 1;
+      actCtx.setLineDash([3, 3]);
+      actCtx.beginPath();
+      actCtx.moveTo(toX(pz), 15); actCtx.lineTo(toX(pz), H - 15);
+      actCtx.stroke();
+      actCtx.setLineDash([]);
+
+      actCtx.fillStyle = '#3B4CCA';
+      actCtx.beginPath(); actCtx.arc(toX(pz), toY(Math.max(yMin, Math.min(yMax, pf))), 5.5, 0, Math.PI * 2); actCtx.fill();
+
+      actCtx.fillStyle = '#E05A47';
+      actCtx.beginPath(); actCtx.arc(toX(pz), toY(Math.max(yMin, Math.min(yMax, pd))), 5.5, 0, Math.PI * 2); actCtx.fill();
+
+      // Update readouts
+      document.getElementById('actZVal').textContent = `z = ${pz.toFixed(2)}`;
+      document.getElementById('actAlphaVal').textContent = alpha.toFixed(2);
+      document.getElementById('actFVal').textContent = pf.toFixed(3);
+      document.getElementById('actDVal').textContent = pd.toFixed(3);
+
+      const surv = Math.min(1, Math.pow(Math.abs(pd), 10));
+      const survPct = surv * 100;
+      document.getElementById('actSurvPct').textContent = survPct < 0.01 ? survPct.toExponential(1) + '%' : survPct.toFixed(1) + '%';
+      const bar = document.getElementById('actSurvBar');
+      bar.style.width = `${Math.max(2, Math.min(100, survPct))}%`;
+      bar.style.backgroundColor = survPct > 50 ? '#0D9488' : (survPct > 5 ? '#D97706' : '#E05A47');
+
+      document.getElementById('actFormula').textContent = fn.formula;
+      document.getElementById('actUsage').textContent = fn.usage;
+      document.getElementById('actFailure').textContent = fn.failure;
+    }
+
+    document.querySelectorAll('.act-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        curAct = btn.dataset.fn;
+        document.querySelectorAll('.act-pill').forEach(b => {
+          b.className = b === btn
+            ? 'act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-indigoViz bg-indigoViz text-white transition'
+            : 'act-pill px-3 py-1 text-xs font-mono font-semibold rounded-full border border-hairline bg-paper text-slateInk hover:border-indigoViz transition';
+        });
+        document.getElementById('alphaControl').classList.toggle('hidden', curAct !== 'leaky' && curAct !== 'elu');
+        drawActivationLab();
+      });
+    });
+    actZSlider.addEventListener('input', drawActivationLab);
+    actAlphaSlider.addEventListener('input', drawActivationLab);
+
+    // =========================================================================
+    // 4. CHAPTER 4: INTERACTIVE LOSS EXPLORER (BCE vs MSE)
+    // =========================================================================
+    let lossTrueY = 1;
+    const lossSlider = document.getElementById('lossSlider');
+    const lossSvg = document.getElementById('lossSvg');
+
+    function renderLossExplorer() {
+      const yhat = parseFloat(lossSlider.value);
+      const bce = lossTrueY === 1 ? -Math.log(yhat) : -Math.log(1 - yhat);
+      const mse = Math.pow(lossTrueY - yhat, 2);
+
+      document.getElementById('lossYhatVal').textContent = yhat.toFixed(2);
+      document.getElementById('lossBceVal').textContent = bce.toFixed(3);
+      document.getElementById('lossMseVal').textContent = mse.toFixed(3);
+
+      const W = 600, H = 220, padL = 44, padR = 20, padT = 18, padB = 30;
+      const toX = p => padL + p * (W - padL - padR);
+      const toY = l => H - padB - (Math.min(5, l) / 5) * (H - padT - padB);
+
+      let bcePath = '', msePath = '';
+      for (let i = 1; i <= 99; i++) {
+        const p = i / 100;
+        const b = lossTrueY === 1 ? -Math.log(p) : -Math.log(1 - p);
+        const m = Math.pow(lossTrueY - p, 2);
+        bcePath += (i === 1 ? 'M' : 'L') + `${toX(p).toFixed(1)},${toY(b).toFixed(1)} `;
+        msePath += (i === 1 ? 'M' : 'L') + `${toX(p).toFixed(1)},${toY(m).toFixed(1)} `;
+      }
+
+      lossSvg.innerHTML = `
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#CBD5E1" stroke-width="1.5" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#CBD5E1" stroke-width="1.5" />
+        <text x="${padL - 8}" y="${toY(0) + 4}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4A5568">0</text>
+        <text x="${padL - 8}" y="${toY(2.5) + 4}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4A5568">2.5</text>
+        <text x="${padL - 8}" y="${toY(5) + 4}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4A5568">5.0</text>
+        <text x="${toX(0.5)}" y="${H - 6}" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">Predicted Probability ŷ (0.01 → 0.99)</text>
+
+        <path d="${msePath}" fill="none" stroke="#3B4CCA" stroke-width="2.5" stroke-dasharray="5 4" />
+        <path d="${bcePath}" fill="none" stroke="#E05A47" stroke-width="3" />
+
+        <line x1="${toX(yhat)}" y1="${padT}" x2="${toX(yhat)}" y2="${H - padB}" stroke="#94A3B8" stroke-dasharray="3 3" />
+        <circle cx="${toX(yhat)}" cy="${toY(bce)}" r="6" fill="#E05A47" stroke="#FFFFFF" stroke-width="2" />
+        <circle cx="${toX(yhat)}" cy="${toY(mse)}" r="5" fill="#3B4CCA" stroke="#FFFFFF" stroke-width="2" />
+      `;
+    }
+
+    lossSlider.addEventListener('input', renderLossExplorer);
+    document.querySelectorAll('#lossLabelBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lossTrueY = parseInt(btn.dataset.y);
+        document.querySelectorAll('#lossLabelBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md bg-indigoViz text-white transition'
+            : 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md text-slateInk transition';
+        });
+        renderLossExplorer();
+      });
+    });
+    document.querySelectorAll('.loss-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lossTrueY = 1;
+        document.querySelectorAll('#lossLabelBtns button').forEach(b => {
+          b.className = b.dataset.y === '1'
+            ? 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md bg-indigoViz text-white transition'
+            : 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md text-slateInk transition';
+        });
+        lossSlider.value = btn.dataset.preset;
+        renderLossExplorer();
+      });
+    });
+    renderLossExplorer();
+
+    // =========================================================================
+    // 5. CHAPTER 5: INTERACTIVE LOSS VALLEY SIMULATOR
+    // =========================================================================
+    const gdCanvas = document.getElementById('gdCanvas');
+    const gdCtx = gdCanvas.getContext('2d');
+    const gdLrSlider = document.getElementById('gdLrSlider');
+    const gdCurvSlider = document.getElementById('gdCurvSlider');
+    let gdPath = [2.5], gdTimer = null;
+
+    function drawGdValley() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = gdCanvas.getBoundingClientRect();
+      gdCanvas.width = rect.width * dpr;
+      gdCanvas.height = rect.height * dpr;
+      gdCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const lr = parseFloat(gdLrSlider.value);
+      const curv = parseFloat(gdCurvSlider.value);
+      const bound = 2 / curv;
+
+      document.getElementById('gdLrVal').textContent = lr.toFixed(2);
+      document.getElementById('gdCurvVal').textContent = curv.toFixed(1);
+      document.getElementById('gdBoundVal').textContent = bound.toFixed(2);
+      document.getElementById('gdStepCount').textContent = gdPath.length - 1;
+      document.getElementById('gdWVal').textContent = gdPath[gdPath.length - 1].toFixed(2);
+
+      const badge = document.getElementById('gdStatusBadge');
+      if (lr >= bound) {
+        badge.textContent = 'Diverging / Slamming Canyon Walls!';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-coralViz/10 text-coralViz border border-coralViz/30';
+      } else if (lr < 0.08 * bound) {
+        badge.textContent = 'Slow Crawl';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-amberViz/10 text-amberViz border border-amberViz/30';
+      } else {
+        badge.textContent = 'Converging Smoothly';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-tealViz/10 text-tealViz border border-tealViz/30';
+      }
+
+      const wMin = -4, wMax = 4, lMax = 14;
+      const toX = w => ((w - wMin) / (wMax - wMin)) * (W - 40) + 20;
+      const toY = l => H - 24 - (Math.min(lMax, l) / lMax) * (H - 42);
+
+      gdCtx.clearRect(0, 0, W, H);
+
+      // Valley curve
+      gdCtx.strokeStyle = '#3B4CCA';
+      gdCtx.lineWidth = 2.8;
+      gdCtx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const w = wMin + (i / 200) * (wMax - wMin);
+        const l = 0.5 * curv * w * w;
+        if (i === 0) gdCtx.moveTo(toX(w), toY(l)); else gdCtx.lineTo(toX(w), toY(l));
+      }
+      gdCtx.stroke();
+
+      // Path steps
+      gdCtx.strokeStyle = '#E05A47';
+      gdCtx.lineWidth = 1.8;
+      gdCtx.beginPath();
+      gdPath.forEach((w, idx) => {
+        const cw = Math.max(wMin, Math.min(wMax, w));
+        const l = 0.5 * curv * cw * cw;
+        if (idx === 0) gdCtx.moveTo(toX(cw), toY(l)); else gdCtx.lineTo(toX(cw), toY(l));
+      });
+      gdCtx.stroke();
+
+      // Current ball
+      const curW = Math.max(wMin, Math.min(wMax, gdPath[gdPath.length - 1]));
+      const curL = 0.5 * curv * curW * curW;
+      gdCtx.fillStyle = '#E05A47';
+      gdCtx.beginPath();
+      gdCtx.arc(toX(curW), toY(curL), 6.5, 0, Math.PI * 2);
+      gdCtx.fill();
+      gdCtx.strokeStyle = '#FFFFFF';
+      gdCtx.lineWidth = 2;
+      gdCtx.stroke();
+    }
+
+    function stepGd() {
+      const lr = parseFloat(gdLrSlider.value);
+      const curv = parseFloat(gdCurvSlider.value);
+      const w = gdPath[gdPath.length - 1];
+      const grad = curv * w;
+      const nextW = w - lr * grad;
+      if (Math.abs(nextW) < 12) gdPath.push(nextW);
+      drawGdValley();
+    }
+
+    document.getElementById('gdStepBtn').addEventListener('click', stepGd);
+    document.getElementById('gdResetBtn').addEventListener('click', () => {
+      if (gdTimer) { clearInterval(gdTimer); gdTimer = null; document.getElementById('gdAutoBtn').textContent = '▶ Auto-Run'; }
+      gdPath = [2.5]; drawGdValley();
+    });
+    document.getElementById('gdAutoBtn').addEventListener('click', (e) => {
+      if (gdTimer) { clearInterval(gdTimer); gdTimer = null; e.target.textContent = '▶ Auto-Run'; }
+      else { e.target.textContent = '⏸ Pause'; gdTimer = setInterval(stepGd, 380); }
+    });
+    gdLrSlider.addEventListener('input', drawGdValley);
+    gdCurvSlider.addEventListener('input', drawGdValley);
+
+    // =========================================================================
+    // 6. CHAPTER 6: NON-DIFFERENTIABLE 4-TECHNIQUE SWITCHER
+    // =========================================================================
+    const ndData = {
+      surrogate: {
+        desc: 'The #1 solution—and the reason Sigmoid and Softmax exist. Never put a hard step function or argmax inside the training loop.',
+        fwd: 'Training: Use smooth Sigmoid / Softmax probabilities.\nPrediction: Apply > 0.5 or argmax after training finishes.',
+        bwd: 'Standard exact Chain Rule flows smoothly through σ\'(z) or Softmax Jacobian.',
+        ex: 'Used in: Virtually every classification network (Binary & Multi-Class).'
+      },
+      subgrad: {
+        desc: 'For functions that are smooth almost everywhere except at an isolated sharp corner (kink) like z = 0.',
+        fwd: 'Compute exact function value (e.g. ReLU(z) = max(0, z) or |y − ŷ|).',
+        bwd: 'At the sharp corner, pick one valid slope (usually 0) and continue normal backpropagation.',
+        ex: 'Used in: ReLU, MAE / L1 Loss, and Hinge Loss.'
+      },
+      ste: {
+        desc: 'Straight-Through Estimator (STE): When you must keep a hard rounding or 0/1 step inside the network (e.g., 1-bit or 4-bit Quantization).',
+        fwd: 'Run the hard, non-differentiable rounding / quantization step.',
+        bwd: 'Pretend the rounding box wasn\'t there (treat derivative as 1) and pass the gradient straight through.',
+        ex: 'Used in: Model Quantization (4-bit LLMs), VQ-VAE.'
+      },
+      zero: {
+        desc: 'For discrete random choices (like picking an action in a game) where no smooth formula exists at all.',
+        fwd: 'Sample a discrete action or use a continuous temperature-controlled relaxation.',
+        bwd: 'Use Gumbel-Softmax (differentiable relaxation) or REINFORCE / Policy Gradients (trial-and-error reward scores).',
+        ex: 'Used in: Reinforcement Learning (RLHF), Discrete Latent Variables.'
+      }
+    };
+
+    function renderNd(key) {
+      const d = ndData[key];
+      document.getElementById('ndDesc').textContent = d.desc;
+      document.getElementById('ndFwd').textContent = d.fwd;
+      document.getElementById('ndBwd').textContent = d.bwd;
+      document.getElementById('ndExample').textContent = d.ex;
+    }
+    document.querySelectorAll('.nd-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nd-tab').forEach(b => {
+          b.className = b === btn
+            ? 'nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-indigoViz text-white border-indigoViz'
+            : 'nd-tab p-2.5 rounded-lg border text-xs font-semibold text-left transition bg-paper text-slateInk border-hairline hover:border-indigoViz';
+        });
+        renderNd(btn.dataset.nd);
+      });
+    });
+    renderNd('surrogate');
+
+    // =========================================================================
+    // 7. CHAPTER 7: BATCH & EPOCH SIMULATOR
+    // =========================================================================
+    const bNSlider = document.getElementById('bNSlider');
+    const bBSlider = document.getElementById('bBSlider');
+    const bESlider = document.getElementById('bESlider');
+
+    function renderBatchSim() {
+      const N = parseInt(bNSlider.value);
+      let B = Math.min(N, parseInt(bBSlider.value));
+      const E = parseInt(bESlider.value);
+
+      const iters = Math.ceil(N / B);
+      const total = iters * E;
+
+      document.getElementById('bNVal').textContent = N;
+      document.getElementById('bBVal').textContent = B;
+      document.getElementById('bEVal').textContent = E;
+      document.getElementById('bIterPerEpoch').textContent = iters;
+      document.getElementById('bTotalUpdates').textContent = total;
+      document.getElementById('bStrategy').textContent = B === 1 ? 'Pure SGD (Noisy)' : (B === N ? 'Full-Batch GD (Smooth)' : 'Mini-Batch GD');
+
+      const colors = ['#3B4CCA', '#0D9488', '#D97706', '#E05A47', '#6366F1', '#0891B2'];
+      const grid = document.getElementById('batchGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < N; i++) {
+        const batchIdx = Math.floor(i / B);
+        const dot = document.createElement('div');
+        dot.className = 'w-4 h-4 rounded-sm transition-transform hover:scale-125';
+        dot.style.backgroundColor = colors[batchIdx % colors.length];
+        dot.title = `Row ${i + 1} (Batch ${batchIdx + 1})`;
+        grid.appendChild(dot);
+      }
+
+      document.getElementById('batchCompBody').innerHTML = `
+        <tr><td class="py-2 pr-3 font-semibold text-ink">Full-Batch GD</td><td class="py-2 px-3">${N}</td><td class="py-2 px-3">1</td><td class="py-2 pl-3">${E}</td></tr>
+        <tr class="bg-indigoViz/5"><td class="py-2 pr-3 font-semibold text-indigoViz">Your Setup</td><td class="py-2 px-3 font-bold">${B}</td><td class="py-2 px-3 font-bold">${iters}</td><td class="py-2 pl-3 font-bold">${total}</td></tr>
+        <tr><td class="py-2 pr-3 font-semibold text-ink">Pure SGD</td><td class="py-2 px-3">1</td><td class="py-2 px-3">${N}</td><td class="py-2 pl-3">${N * E}</td></tr>
+      `;
+    }
+    [bNSlider, bBSlider, bESlider].forEach(el => el.addEventListener('input', renderBatchSim));
+    renderBatchSim();
+
+    // =========================================================================
+    // 8. CHAPTER 8: REGULARIZATION (EARLY STOPPING, L2, DROPOUT)
+    // =========================================================================
+    const regEpochSlider = document.getElementById('regEpochSlider');
+    const regSvg = document.getElementById('regSvg');
+
+    function trainLossAt(e) { return 0.95 * Math.exp(-e / 26) + 0.08; }
+    function valLossAt(e) { return 0.95 * Math.exp(-e / 22) + 0.14 + 0.00018 * Math.pow(Math.max(0, e - 42), 2); }
+
+    function renderRegChart() {
+      const ep = parseInt(regEpochSlider.value);
+      const tr = trainLossAt(ep), vl = valLossAt(ep), gap = vl - tr;
+
+      document.getElementById('regEpochVal').textContent = `Epoch ${ep}`;
+      document.getElementById('regTrainVal').textContent = tr.toFixed(2);
+      document.getElementById('regValVal').textContent = vl.toFixed(2);
+      document.getElementById('regGapVal').textContent = gap.toFixed(2);
+
+      const badge = document.getElementById('regZoneBadge');
+      if (ep < 35) {
+        badge.textContent = 'Underfitting (Still Learning)';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-amberViz/10 text-amberViz border border-amberViz/30';
+      } else if (ep <= 54) {
+        badge.textContent = 'Sweet Spot (Early Stopping Zone)';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-tealViz/10 text-tealViz border border-tealViz/30';
+      } else {
+        badge.textContent = 'Overfitting (Gap Widening)';
+        badge.className = 'font-mono text-xs font-semibold px-3 py-1 rounded-full bg-coralViz/10 text-coralViz border border-coralViz/30';
+      }
+
+      const W = 600, H = 220, padL = 40, padR = 20, padT = 18, padB = 28;
+      const toX = e => padL + ((e - 1) / 99) * (W - padL - padR);
+      const toY = l => H - padB - (Math.min(1.2, l) / 1.2) * (H - padT - padB);
+
+      let tPath = '', vPath = '';
+      for (let e = 1; e <= 100; e++) {
+        tPath += (e === 1 ? 'M' : 'L') + `${toX(e).toFixed(1)},${toY(trainLossAt(e)).toFixed(1)} `;
+        vPath += (e === 1 ? 'M' : 'L') + `${toX(e).toFixed(1)},${toY(valLossAt(e)).toFixed(1)} `;
+      }
+
+      regSvg.innerHTML = `
+        <rect x="${toX(42)}" y="${padT}" width="${toX(52) - toX(42)}" height="${H - padT - padB}" fill="#0D9488" opacity="0.10" />
+        <text x="${toX(47)}" y="${padT + 12}" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#0D9488">Patience</text>
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#CBD5E1" stroke-width="1.5" />
+        <path d="${tPath}" fill="none" stroke="#3B4CCA" stroke-width="2.5" />
+        <path d="${vPath}" fill="none" stroke="#E05A47" stroke-width="2.5" />
+        <line x1="${toX(ep)}" y1="${toY(tr)}" x2="${toX(ep)}" y2="${toY(vl)}" stroke="#1A1A2E" stroke-width="2" stroke-dasharray="3 2" />
+        <circle cx="${toX(ep)}" cy="${toY(tr)}" r="5" fill="#3B4CCA" stroke="#FFFFFF" stroke-width="1.5" />
+        <circle cx="${toX(ep)}" cy="${toY(vl)}" r="5" fill="#E05A47" stroke="#FFFFFF" stroke-width="1.5" />
+        <text x="${W - 25}" y="${toY(trainLossAt(100)) - 6}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#3B4CCA">Train Loss</text>
+        <text x="${W - 25}" y="${toY(valLossAt(100)) - 6}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#E05A47">Val Loss</text>
+      `;
+    }
+    regEpochSlider.addEventListener('input', renderRegChart);
+    renderRegChart();
+
+    // L2 Mini-Explorer
+    const l2W = document.getElementById('l2WSlider'), l2L = document.getElementById('l2LSlider');
+    function renderL2() {
+      const w = parseFloat(l2W.value), lam = parseFloat(l2L.value), eta = 0.1;
+      const wNew = (1 - eta * lam) * w;
+      document.getElementById('l2WVal').textContent = w.toFixed(2);
+      document.getElementById('l2LVal').textContent = lam.toFixed(2);
+      document.getElementById('l2Result').textContent = `w_new = ${wNew.toFixed(3)} (shrank ${(eta * lam * 100).toFixed(1)}%)`;
+    }
+    l2W.addEventListener('input', renderL2);
+    l2L.addEventListener('input', renderL2);
+    renderL2();
+
+    // Dropout Simulator
+    let dropMode = 'train', dropMask = [];
+    const dropPSlider = document.getElementById('dropPSlider');
+    const dropoutSvg = document.getElementById('dropoutSvg');
+    const layers = [3, 4, 4, 4, 2]; // Input, H1, H2, H3, Output
+
+    function rollDropoutMask() {
+      const p = parseFloat(dropPSlider.value);
+      dropMask = layers.map((count, lIdx) => {
+        if (lIdx === 0 || lIdx === layers.length - 1) return Array(count).fill(1);
+        return Array.from({ length: count }, () => (Math.random() < p ? 0 : 1));
+      });
+      renderDropout();
+    }
+
+    function renderDropout() {
+      const p = parseFloat(dropPSlider.value);
+      const scale = p < 1 ? (1 / (1 - p)).toFixed(2) : '∞';
+      document.getElementById('dropPVal').textContent = dropMode === 'eval'
+        ? 'OFF (Validation / Test Mode)'
+        : `${p.toFixed(2)} (Survivors scaled ${scale}×)`;
+
+      const xs = [70, 200, 330, 460, 580];
+      const labels = ['INPUT', 'HIDDEN 1', 'HIDDEN 2', 'HIDDEN 3', 'OUTPUT'];
+      const coords = layers.map((count, lIdx) => {
+        const gap = 160 / (count + 1);
+        return Array.from({ length: count }, (_, i) => ({ x: xs[lIdx], y: 38 + gap * (i + 1) }));
+      });
+
+      let html = '';
+      // Edges
+      for (let l = 0; l < layers.length - 1; l++) {
+        coords[l].forEach((a, i) => {
+          coords[l + 1].forEach((b, j) => {
+            const activeA = dropMode === 'eval' || dropMask[l][i] === 1;
+            const activeB = dropMode === 'eval' || dropMask[l + 1][j] === 1;
+            const alive = activeA && activeB;
+            html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${alive ? '#CBD5E1' : '#F1F5F9'}" stroke-width="${alive ? 1.8 : 1}" stroke-dasharray="${alive ? '' : '3 3'}" />`;
+          });
+        });
+      }
+      // Nodes & Labels
+      coords.forEach((layer, lIdx) => {
+        html += `<text x="${xs[lIdx]}" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#4A5568">${labels[lIdx]}</text>`;
+        layer.forEach((pt, i) => {
+          const isHidden = lIdx > 0 && lIdx < layers.length - 1;
+          const alive = dropMode === 'eval' || dropMask[lIdx][i] === 1;
+          const fill = !alive ? '#F8FAFC' : (lIdx === layers.length - 1 ? '#0D9488' : (lIdx === 0 ? '#FFFFFF' : '#3B4CCA'));
+          const stroke = !alive ? '#CBD5E1' : (lIdx === 0 ? '#3B4CCA' : fill);
+          html += `<circle cx="${pt.x}" cy="${pt.y}" r="14" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-dasharray="${alive ? '' : '3 2'}" />`;
+          if (!alive) {
+            html += `<text x="${pt.x}" y="${pt.y + 4}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E05A47">×</text>`;
+          } else if (isHidden && dropMode === 'train' && p > 0) {
+            html += `<text x="${pt.x}" y="${pt.y + 3}" text-anchor="middle" font-family="JetBrains Mono" font-size="8" fill="#FFFFFF">${scale}x</text>`;
+          }
+        });
+      });
+      dropoutSvg.innerHTML = html;
+    }
+
+    document.getElementById('dropRollBtn').addEventListener('click', rollDropoutMask);
+    dropPSlider.addEventListener('input', rollDropoutMask);
+    document.querySelectorAll('#dropModeBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        dropMode = btn.dataset.mode;
+        document.querySelectorAll('#dropModeBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md bg-indigoViz text-white transition'
+            : 'px-3 py-1.5 text-xs font-mono font-semibold rounded-md text-slateInk transition';
+        });
+        renderDropout();
+      });
+    });
+    rollDropoutMask();
+
+    // =========================================================================
+    // 9. CHAPTER 9: FILTERABLE HYPERPARAMETER CHEAT SHEET
+    // =========================================================================
+    const hpRows = [
+      { cat: 'Architecture', name: 'Number of hidden layers', ctrl: 'How deep the network is (pattern complexity)', ex: '1, 2, 5, 50' },
+      { cat: 'Architecture', name: 'Neurons per layer', ctrl: 'How wide each layer is (capacity per stage)', ex: '16, 64, 128, 512' },
+      { cat: 'Architecture', name: 'Activation function', ctrl: 'Non-linear rule applied inside hidden/output neurons', ex: 'ReLU, GELU, Tanh, Sigmoid' },
+      { cat: 'Architecture', name: 'Weight initialization', ctrl: 'How random starting weights are scaled', ex: 'He (ReLU), Xavier (Tanh/Sigmoid)' },
+      { cat: 'Training', name: 'Learning rate (η)', ctrl: 'Step size during weight updates', ex: '0.01 (SGD), 0.001 (Adam)' },
+      { cat: 'Training', name: 'Optimizer (& dials)', ctrl: 'The update algorithm and its memory rates', ex: 'SGD, Adam (β₁=0.9, β₂=0.999)' },
+      { cat: 'Training', name: 'Batch size (B)', ctrl: 'How many samples are averaged before 1 weight update', ex: '16, 32, 64, 128' },
+      { cat: 'Training', name: 'Number of epochs', ctrl: 'Maximum full passes through the entire dataset', ex: '20, 50, 100' },
+      { cat: 'Regularization', name: 'Dropout rate (p)', ctrl: 'Percentage of hidden neurons randomly turned off', ex: '0.2 (20%) to 0.5 (50%)' },
+      { cat: 'Regularization', name: 'Weight decay (λ)', ctrl: 'L2 penalty keeping weights from growing overly large', ex: '0.0001, 0.01' },
+      { cat: 'Regularization', name: 'Early stopping patience', ctrl: 'Epochs to wait with no validation improvement', ex: '5 to 10 epochs' }
+    ];
+
+    function renderHpTable(filter = 'all') {
+      const catColor = { Architecture: 'text-indigoViz bg-indigoViz/10', Training: 'text-tealViz bg-tealViz/10', Regularization: 'text-coralViz bg-coralViz/10' };
+      const body = document.getElementById('hpTableBody');
+      body.innerHTML = hpRows
+        .filter(r => filter === 'all' || r.cat === filter)
+        .map(r => `
+          <tr class="hover:bg-paper/60 transition">
+            <td class="py-3 px-4"><span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full ${catColor[r.cat]}">${r.cat}</span></td>
+            <td class="py-3 px-4 font-semibold text-ink">${r.name}</td>
+            <td class="py-3 px-4 text-slateInk">${r.ctrl}</td>
+            <td class="py-3 px-4 font-mono text-xs text-ink">${r.ex}</td>
+          </tr>
+        `).join('');
+    }
+    document.querySelectorAll('.hp-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.hp-pill').forEach(b => {
+          b.className = b === btn
+            ? 'hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-indigoViz text-white border border-indigoViz transition'
+            : 'hp-pill px-3 py-1.5 text-xs font-mono font-semibold rounded-full bg-white text-slateInk border border-hairline hover:border-indigoViz transition';
+        });
+        renderHpTable(btn.dataset.cat);
+      });
+    });
+    renderHpTable('all');
+
+    // =========================================================================
+    // INITIALIZE & RESIZE CANVASES ON LOAD
+    // =========================================================================
+    window.addEventListener('load', () => {
+      drawActivationLab();
+      drawGdValley();
+    });
+    window.addEventListener('resize', () => {
+      drawActivationLab();
+      drawGdValley();
+    });
+  </script>
+</body>
+</html>
